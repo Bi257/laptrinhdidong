@@ -7,29 +7,25 @@ import com.example.baitapdidongcuoiki.domain.model.Transaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
+import javax.inject.Singleton
 
-object SmsRepository {
+@Singleton
+class SmsRepository @Inject constructor() {
 
-    // ==================== IN-MEMORY CHO THÔNG BÁO (tạm thời) ====================
     private val _notifications = MutableStateFlow<List<Notification>>(emptyList())
-    val notificationsFlow: Flow<List<Notification>> = _notifications.asStateFlow()
+    private val notificationsFlow = _notifications.asStateFlow()
 
-    // Thêm thông báo mới (gọi từ SmsReceiver / NotificationListener)
     fun insertNotification(notification: Notification) {
         _notifications.value = _notifications.value + notification
         Log.d("SmsRepository", "📩 Thêm thông báo: ${notification.title}")
     }
 
-    // Method mà NotificationViewModel cần
     fun getAllNotifications(): Flow<List<Notification>> = notificationsFlow
 
-    // ==================== INSERT TRANSACTION (giữ nguyên code cũ) ====================
     fun insert(context: Context, transaction: Transaction) {
         Log.d("DB", "Insert Transaction: $transaction")
 
-        // TODO: Sau này thay bằng Room thật
-        // AppDatabase.getInstance(context)
-        //     .transactionDao()
-        //     .insert(transaction)
+        // TODO: sau này lưu Room thật
     }
 }

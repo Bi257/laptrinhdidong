@@ -10,5 +10,6 @@ data class TransactionEntity(
     val note: String,
     val amount: Double,
     val type: String,
+    val title: String,
     val date: Long
 )

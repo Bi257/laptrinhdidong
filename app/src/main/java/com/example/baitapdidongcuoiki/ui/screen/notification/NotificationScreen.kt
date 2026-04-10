@@ -12,8 +12,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.baitapdidongcuoiki.domain.model.Notification
-import com.example.baitapdidongcuoiki.ui.components.NotificationItem   // ← component bạn đã có
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.example.baitapdidongcuoiki.ui.components.NotificationItem
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationScreen() {
     val viewModel: NotificationViewModel = hiltViewModel()
@@ -57,5 +61,4 @@ fun NotificationScreen() {
                 }
             }
         }
-    }
-}
+    }}

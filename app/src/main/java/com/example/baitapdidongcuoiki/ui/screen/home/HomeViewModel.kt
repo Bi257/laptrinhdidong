@@ -3,13 +3,13 @@ package com.example.baitapdidongcuoiki.ui.screen.home
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.baitapdidongcuoiki.data.repository.RemoteRepository
 import com.example.baitapdidongcuoiki.domain.model.Transaction
 import com.example.baitapdidongcuoiki.domain.usecase.UseCases
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.example.baitapdidongcuoiki.data.repository.RemoteRepository
 
 data class HomeState(
     val transactions: List<Transaction> = emptyList(),
@@ -28,8 +28,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeState())
-    val state: StateFlow<HomeState> = _state.asStateFlow()
-
+    val state: StateFlow<HomeState> = _state
     init {
         observeTransactions()
         syncWithBackend()           // 🔥 Kết nối API tỷ giá + backend ngay khi mở Home

@@ -13,5 +13,7 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideSmsRepository(): SmsRepository = SmsRepository
+    fun provideSmsRepository(): SmsRepository {
+        return SmsRepository()
+    }
 }

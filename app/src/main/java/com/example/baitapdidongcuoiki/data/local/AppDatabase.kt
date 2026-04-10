@@ -6,10 +6,11 @@ import com.example.baitapdidongcuoiki.data.local.entity.TransactionEntity
 
 @Database(
     entities = [TransactionEntity::class, ExchangeRateEntity::class],
-    version = 2, // 🔥 tăng version
+    version = 3, // 🔥 tăng version
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun exchangeRateDao(): ExchangeRateDao
+
 }

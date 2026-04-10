@@ -1,8 +1,8 @@
 package com.example.baitapdidongcuoiki.ui.screen.notification
 
 import androidx.lifecycle.ViewModel
+import com.example.baitapdidongcuoiki.service.SmsRepository
 import androidx.lifecycle.viewModelScope
-import com.example.baitapdidongcuoiki.data.repository.SmsRepository
 import com.example.baitapdidongcuoiki.domain.model.Notification
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +18,7 @@ class NotificationViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _notifications = MutableStateFlow<List<Notification>>(emptyList())
-    val notifications: StateFlow<List<Notification>> = _notifications.asStateFlow()
-
+    val notifications: StateFlow<List<Notification>> = _notifications
     init {
         // Lắng nghe dữ liệu SMS & Notification thật
         smsRepository.getAllNotifications()
