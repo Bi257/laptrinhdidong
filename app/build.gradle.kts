@@ -4,15 +4,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
 }
 
 android {
-    // Đổi namespace về đúng package mới
     namespace = "com.example.baitapdidongcuoiki"
     compileSdk = 36
 
     defaultConfig {
-        // Đổi applicationId để định danh app trên thiết bị
         applicationId = "com.example.baitapdidongcuoiki"
         minSdk = 26
         targetSdk = 36
@@ -33,7 +32,6 @@ android {
         }
     }
 
-    // Khuyên dùng Java 17 vì bạn đang dùng compileSdk 36 và Compose mới
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -54,66 +52,61 @@ android {
             "META-INF/LICENSE.txt",
             "META-INF/NOTICE",
             "META-INF/NOTICE.txt",
-            "META-INF/INDEX.LIST" // Thêm cái này để tránh lỗi trùng lặp khi dùng Apache POI (Excel)
+            "META-INF/INDEX.LIST"
         )
     }
 }
 
 dependencies {
-
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    // Excel
-    implementation("org.apache.poi:poi:5.2.3")
-
-    // PDF
-    implementation("com.itextpdf:itext7-core:7.2.5")
-    implementation("androidx.compose.material3:material3:1.2.1")
-    implementation("androidx.compose.material:material-icons-extended")
-
-    implementation("androidx.compose.material:material-icons-extended")
-    // Giữ nguyên các dependencies của bạn
-    implementation("com.squareup:javapoet:1.13.0")
-
+    // ── 1. Core & Compose ──
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
-
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
-
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
 
+    // ── 2. Hilt (Dependency Injection) ──
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.hilt.work)
     ksp(libs.hilt.android.compiler)
     ksp(libs.hilt.compiler)
 
+    // ── 3. Room (Dữ liệu Local để xuất file) ──
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // ── 4. Firebase (Dùng cho Cloud sau này) ──
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.auth)
+
+    // ── 5. Networking ──
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
 
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.datastore.preferences)
-
-    // Excel & Charts
+    // ── 6. Xuất file & Tiện ích ──
     implementation(libs.apache.poi.ooxml)
+    implementation("com.itextpdf:itext7-core:7.2.5")
     implementation(libs.mpandroidchart)
 
+    implementation(libs.androidx.compose.material.icons.extended)
+
+    // ── 7. Khác ──
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.datastore.preferences)
+    implementation("com.squareup:javapoet:1.13.0")
+
+    // ── 8. Testing ──
     testImplementation(libs.junit)
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -122,15 +115,11 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 ksp {
     arg("dagger.fastInit", "enabled")
     arg("dagger.hilt.android.internal.disableAndroidSuperclassValidation", "true")
-}
-
-configurations.all {
-    resolutionStrategy {
-        force("com.squareup:javapoet:1.13.0")
-    }
 }

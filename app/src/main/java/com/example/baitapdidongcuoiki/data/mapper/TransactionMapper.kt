@@ -17,7 +17,7 @@ fun Transaction.toEntity(): TransactionEntity {
 fun TransactionEntity.toDomain(): Transaction {
     return Transaction(
         id = id,
-        title = note,
+        title = title,
         amount = amount,
         type = type,
         date = date,

@@ -3,16 +3,25 @@ package com.example.baitapdidongcuoiki.service
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.example.baitapdidongcuoiki.di.NotificationListenerEntryPoint
 import com.example.baitapdidongcuoiki.domain.model.Transaction
 import com.example.baitapdidongcuoiki.domain.usecase.AddTransactionUseCase
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class NotificationListener : NotificationListenerService() {
 
-    // ⚠️ Inject sau (Hilt hoặc manual)
     private var addTransactionUseCase: AddTransactionUseCase? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        addTransactionUseCase = EntryPointAccessors.fromApplication(
+            applicationContext,
+            NotificationListenerEntryPoint::class.java
+        ).addTransactionUseCase()
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
 

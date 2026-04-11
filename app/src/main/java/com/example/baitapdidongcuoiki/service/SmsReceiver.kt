@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
+import com.example.baitapdidongcuoiki.data.repository.ExchangeRepository
 import com.example.baitapdidongcuoiki.domain.model.Transaction
 import com.example.baitapdidongcuoiki.domain.usecase.UseCases
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -18,6 +20,9 @@ class SmsReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var useCases: UseCases
+
+    @Inject
+    lateinit var exchangeRepository: ExchangeRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
@@ -30,31 +35,122 @@ class SmsReceiver : BroadcastReceiver() {
 
             Log.d("SMS_RAW", "[$sender] $body")
 
-            val parsed = parseBankSms(sender, body)
+            val draft = parseBankSms(sender, body) ?: continue
 
-            if (parsed != null) {
-                Log.d("SMS_PARSED", "Giao dịch: ${parsed.title} | ${parsed.amount} VND")
-
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        useCases.addTransactionUseCase(parsed)
-                        Log.d("SMS_SUCCESS", "Đã lưu vào Room thành công!")
-                    } catch (e: Exception) {
-                        Log.e("SMS_ERROR", "Lỗi database: ${e.message}")
-                    }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val (tx, logLine) = draft.toTransactionWithConversion(exchangeRepository)
+                    useCases.addTransactionUseCase(tx)
+                    Log.d("SMS_SUCCESS", logLine)
+                } catch (e: Exception) {
+                    Log.e("SMS_ERROR", "Lỗi: ${e.message}", e)
                 }
             }
         }
     }
 
-    private fun parseBankSms(sender: String, body: String): Transaction? {
+    private data class BankSmsDraft(
+        val title: String,
+        val amountRaw: Double,
+        val isUsd: Boolean,
+        val type: String,
+        val noteBase: String
+    ) {
+        suspend fun toTransactionWithConversion(
+            exchangeRepository: ExchangeRepository
+        ): Pair<Transaction, String> {
+            return if (isUsd) {
+                val rate = exchangeRepository.getUsdToVndRate()
+                val vnd = amountRaw * rate
+                val note = noteBase + String.format(
+                    Locale.US,
+                    " | Quy đổi %.2f USD (1 USD ≈ %,.0f VND).",
+                    amountRaw,
+                    rate
+                )
+                val tx = Transaction(
+                    id = null,
+                    title = title,
+                    amount = vnd,
+                    type = type,
+                    date = System.currentTimeMillis(),
+                    note = note
+                )
+                tx to "Đã lưu (USD→VND): ${tx.title} | ${tx.amount} VND"
+            } else {
+                val tx = Transaction(
+                    id = null,
+                    title = title,
+                    amount = amountRaw,
+                    type = type,
+                    date = System.currentTimeMillis(),
+                    note = noteBase
+                )
+                tx to "Đã lưu (VND): ${tx.title} | ${tx.amount} VND"
+            }
+        }
+    }
+
+    /** Bóc số tiền dạng USD: `1,234.56 USD`, `$500`, `500 usd` */
+    private fun parseUsdAmount(body: String): Double? {
+        val patterns = listOf(
+            Regex("""([\d,]+(?:\.\d+)?)\s*(USD|usd)"""),
+            Regex("""\$\s*([\d,]+(?:\.\d+)?)""")
+        )
+        for (re in patterns) {
+            val m = re.find(body) ?: continue
+            val num = m.groupValues[1].replace(",", "").trim()
+            val v = num.toDoubleOrNull()
+            if (v != null && v > 0) return v
+        }
+        return null
+    }
+
+    private fun looksLikeBankOrBalanceSms(lower: String): Boolean {
+        val keys = listOf(
+            "số dư", "so du", "tk", "tai khoan", "tài khoản", "chuyển khoản", "credit", "debit",
+            "vnd", "vcb", "bidv", "balance", "account", "dollar", "usd", "biến động", "bien dong"
+        )
+        return keys.any { lower.contains(it) }
+    }
+
+    private fun parseBankSms(sender: String, body: String): BankSmsDraft? {
         val lower = body.lowercase()
 
-        // 1. Kiểm tra từ khóa ngân hàng
-        val bankKeywords = listOf("số dư", "so du", "tk", "tai khoan", "chuyển khoản", "credit", "debit", "vnd", "vcb", "bidv")
+        val usdAmount = parseUsdAmount(body)
+        if (usdAmount != null && looksLikeBankOrBalanceSms(lower)) {
+            val isIncome = lower.contains("+") ||
+                lower.contains("nhận") ||
+                lower.contains("credit") ||
+                lower.contains("tiền vào") ||
+                lower.contains("deposit") ||
+                lower.contains("hoàn tiền")
+
+            val type = if (isIncome) "income" else "expense"
+            val noteRegex =
+                Regex("""(?:ND|Noi dung|nội dung|Content)[:\s]*(.*)""", RegexOption.IGNORE_CASE)
+            val extractedContent = noteRegex.find(body)?.groupValues?.getOrNull(1)?.trim()
+            val category = detectCategory(body, type)
+            val account = Regex("""\b\d{3,6}\b""").find(body)?.value ?: "Bank"
+            val balance = Regex("""(?:số dư|so du|balance)[:\s]*([\d.,\s]+(?:USD|usd|VND|vnd)?)""", RegexOption.IGNORE_CASE)
+                .find(body)?.groupValues?.getOrNull(1)
+
+            val title = if (!extractedContent.isNullOrBlank()) extractedContent
+            else "$category - $sender"
+
+            val note = buildString {
+                append("Tài khoản: $account")
+                balance?.let { append(" | Số dư: $it") }
+                append(" | Gốc: $body")
+            }
+            return BankSmsDraft(title, usdAmount, isUsd = true, type, note)
+        }
+
+        val bankKeywords = listOf(
+            "số dư", "so du", "tk", "tai khoan", "chuyển khoản", "credit", "debit", "vnd", "vcb", "bidv"
+        )
         if (bankKeywords.none { lower.contains(it) }) return null
 
-        // 2. Regex bóc tách số tiền
         val amount = Regex("""([+-]?\d{1,3}(?:[.,]\d{3})+)""")
             .find(body)
             ?.value
@@ -64,41 +160,30 @@ class SmsReceiver : BroadcastReceiver() {
             ?.replace(".", "")
             ?.toDoubleOrNull() ?: return null
 
-        // 3. Xác định Thu nhập (Income) hay Chi tiêu (Expense)
         val isIncome = lower.contains("+") ||
-                lower.contains("nhận") ||
-                lower.contains("ghi có") ||
-                lower.contains("tiền vào") ||
-                lower.contains("hoàn tiền")
+            lower.contains("nhận") ||
+            lower.contains("ghi có") ||
+            lower.contains("tiền vào") ||
+            lower.contains("hoàn tiền")
 
         val type = if (isIncome) "income" else "expense"
 
-        // 4. Bóc tách NỘI DUNG (Phần bạn muốn thêm)
-        // Tìm sau chữ "ND", "Noi dung", "Nội dung" hoặc lấy phần cuối tin nhắn
         val noteRegex = Regex("""(?:ND|Noi dung|nội dung|Content)[:\s]*(.*)""", RegexOption.IGNORE_CASE)
         val extractedContent = noteRegex.find(body)?.groupValues?.getOrNull(1)?.trim()
 
-        // 5. Xác định Category để làm dự phòng nếu không có ND
         val category = detectCategory(body, type)
 
-        // 6. Lấy thông tin phụ (Số tài khoản, Số dư)
         val account = Regex("""\b\d{3,6}\b""").find(body)?.value ?: "Bank"
         val balance = Regex("""(?:số dư|so du)[:\s]*([\d.,]+)""", RegexOption.IGNORE_CASE)
             .find(body)?.groupValues?.getOrNull(1)
 
-        return Transaction(
-            id = 0, // Room auto-generate
-            // Ưu tiên hiển thị Nội dung bóc tách được, nếu không có thì hiện Category
-            title = if (!extractedContent.isNullOrBlank()) extractedContent else "$category - $sender",
-            amount = amount,
-            type = type,
-            date = System.currentTimeMillis(),
-            note = buildString {
-                append("Tài khoản: $account")
-                balance?.let { append(" | Số dư: $it VND") }
-                append(" | Gốc: $body")
-            }
-        )
+        val title = if (!extractedContent.isNullOrBlank()) extractedContent else "$category - $sender"
+        val note = buildString {
+            append("Tài khoản: $account")
+            balance?.let { append(" | Số dư: $it VND") }
+            append(" | Gốc: $body")
+        }
+        return BankSmsDraft(title, amount, isUsd = false, type, note)
     }
 
     private fun detectCategory(text: String, type: String): String {

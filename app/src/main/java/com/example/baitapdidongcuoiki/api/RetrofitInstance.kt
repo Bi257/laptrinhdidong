@@ -1,5 +1,6 @@
 package com.example.baitapdidongcuoiki.api
 
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -8,15 +9,22 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitInstance {
 
-    private const val BASE_URL = "https://api.exchangerate-api.com/v4/"
+    /** Frankfurter — JSON chuẩn, miễn phí (exchangerate-api.com v4 hay trả HTML → Gson lỗi). */
+    private const val BASE_URL = "https://api.frankfurter.app/"
 
-    // 🔥 LOG API (debug cực hữu ích)
-    private val logging = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+    private val userAgent = Interceptor { chain ->
+        val req = chain.request().newBuilder()
+            .header("User-Agent", "Baitapdidongcuoiki/1.0 (Android)")
+            .build()
+        chain.proceed(req)
     }
 
-    // 🔥 CLIENT (timeout + interceptor)
+    private val logging = HttpLoggingInterceptor().apply {
+        level = HttpLoggingInterceptor.Level.BASIC
+    }
+
     private val client = OkHttpClient.Builder()
+        .addInterceptor(userAgent)
         .addInterceptor(logging)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)

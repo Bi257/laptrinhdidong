@@ -8,15 +8,39 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.compose.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.baitapdidongcuoiki.ui.DailyMarketViewModel
 import com.example.baitapdidongcuoiki.ui.screen.home.*
 import com.example.baitapdidongcuoiki.ui.screen.notification.NotificationScreen
 import com.example.baitapdidongcuoiki.ui.screen.report.ReportScreen
@@ -72,10 +96,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             BaitapdidongcuoikiTheme {
+                val activity = LocalContext.current as ComponentActivity
+                val dailyMarketVm: DailyMarketViewModel = hiltViewModel(activity)
+                val marketUi by dailyMarketVm.ui.collectAsStateWithLifecycle()
+
+                LaunchedEffect(Unit) {
+                    dailyMarketVm.loadAndShowOnce()
+                }
+
                 val navController = rememberNavController()
                 val currentBackStack by navController.currentBackStackEntryAsState()
                 val currentRoute = currentBackStack?.destination?.route
 
+                Box(modifier = Modifier.fillMaxSize()) {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     // 🔥 FAB
@@ -110,6 +143,12 @@ class MainActivity : ComponentActivity() {
                                 onClick = { navigate("wallet") },
                                 icon = { Icon(Icons.Default.AccountBalanceWallet, null) },
                                 label = { Text("Ví") }
+                            )
+                            NavigationBarItem(
+                                selected = currentRoute == "report",
+                                onClick = { navigate("report") },
+                                icon = { Icon(Icons.Default.Description, null) },
+                                label = { Text("Báo cáo") }
                             )
                             NavigationBarItem(
                                 selected = currentRoute == "tax",
@@ -169,9 +208,53 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("tax") { TaxScreen() }
-                        composable("report") { ReportScreen() }
+                        composable("report") {
+                            val homeBackStackEntry = remember(navController) {
+                                navController.getBackStackEntry("home")
+                            }
+                            val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
+                            ReportScreen(viewModel = viewModel)
+                        }
                         composable("notification") { NotificationScreen() }
                     }
+                }
+
+                if (marketUi.showDialog) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            if (!marketUi.isLoading) dailyMarketVm.dismissDialog()
+                        },
+                        title = { Text(marketUi.dialogTitle) },
+                        text = {
+                            if (marketUi.isLoading) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(48.dp))
+                                }
+                            } else {
+                                Text(marketUi.message)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = { dailyMarketVm.dismissDialog() },
+                                enabled = !marketUi.isLoading
+                            ) {
+                                Text("Đã xem")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = { dailyMarketVm.refreshMarketData() },
+                                enabled = !marketUi.isLoading
+                            ) {
+                                Text("Thử lại")
+                            }
+                        }
+                    )
+                }
                 }
             }
         }

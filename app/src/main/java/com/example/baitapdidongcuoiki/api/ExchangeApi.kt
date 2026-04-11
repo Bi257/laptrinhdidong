@@ -5,9 +5,9 @@ import retrofit2.http.Query
 
 interface ExchangeApi {
 
-    // giữ logic cũ
+    /** Frankfurter: `?from=USD` → JSON { base, rates: { "VND": ... } } */
     @GET("latest")
     suspend fun getRates(
-        @Query("base") base: String = "USD"
+        @Query("from") from: String = "USD"
     ): ExchangeResponse
 }

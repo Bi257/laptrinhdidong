@@ -3,13 +3,18 @@ package com.example.baitapdidongcuoiki.ui.screen.home
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.baitapdidongcuoiki.data.repository.RemoteRepository
 import com.example.baitapdidongcuoiki.domain.model.Transaction
 import com.example.baitapdidongcuoiki.domain.usecase.UseCases
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.example.baitapdidongcuoiki.data.repository.RemoteRepository
 
 data class HomeState(
     val transactions: List<Transaction> = emptyList(),
@@ -18,20 +23,20 @@ data class HomeState(
     val totalExpense: Double = 0.0,
     val balance: Double = 0.0,
     val error: String? = null
-    // Bạn có thể thêm sau này: val exchangeRates: Map<String, Double> = emptyMap()
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val useCases: UseCases,
-    private val remoteRepository: RemoteRepository   // ← RemoteRepository bạn đã có sẵn
+    private val remoteRepository: RemoteRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state
+
     init {
         observeTransactions()
-        syncWithBackend()           // 🔥 Kết nối API tỷ giá + backend ngay khi mở Home
+        syncWithBackend()
     }
 
     private fun observeTransactions() {
@@ -39,7 +44,6 @@ class HomeViewModel @Inject constructor(
             .onEach { list ->
                 val income = calculateIncome(list)
                 val expense = calculateExpense(list)
-
                 _state.update {
                     it.copy(
                         transactions = list,
@@ -62,35 +66,22 @@ class HomeViewModel @Inject constructor(
     private fun calculateExpense(list: List<Transaction>): Double =
         list.filter { it.type.equals("expense", ignoreCase = true) }.sumOf { it.amount }
 
-    // ==================== KẾT NỐI API TỶ GIÁ + BACKEND SYNC ====================
     private fun syncWithBackend() {
         viewModelScope.launch {
             try {
-                _state.update { it.copy(isLoading = true) }
-
-                // Gọi sync backend (cập nhật giao dịch từ server + lấy tỷ giá vàng/ngoại tệ)
                 remoteRepository.syncWithBackend()
-
-                // Nếu bạn có hàm lấy tỷ giá riêng (ExchangeApi):
-                // val rates = remoteRepository.fetchExchangeRates()
-                // _state.update { it.copy(exchangeRates = rates) }   // sau này thêm field vào HomeState
-
-                Log.d("HomeViewModel", "✅ Sync backend & tỷ giá thành công")
+                Log.d("HomeViewModel", "Đồng bộ tỷ giá / vàng (API) xong")
             } catch (e: Exception) {
-                Log.e("HomeViewModel", "❌ Sync thất bại: ${e.message}")
+                Log.e("HomeViewModel", "Sync API: ${e.message}")
                 _state.update { it.copy(error = e.message) }
-            } finally {
-                _state.update { it.copy(isLoading = false) }
             }
         }
     }
 
-    // Hàm refresh thủ công (dùng cho Pull-to-Refresh hoặc nút reload)
     fun refresh() {
         syncWithBackend()
     }
 
-    // ==================== ADD TRANSACTION (giữ nguyên) ====================
     fun addTransaction(title: String, amount: Double, type: String) {
         viewModelScope.launch {
             val newTransaction = Transaction(
@@ -101,10 +92,8 @@ class HomeViewModel @Inject constructor(
                 date = System.currentTimeMillis()
             )
 
-            // Optimistic update
             val currentList = _state.value.transactions
-            val updatedList = (currentList + newTransaction)
-                .sortedByDescending { it.date }
+            val updatedList = (currentList + newTransaction).sortedByDescending { it.date }
 
             val newIncome = calculateIncome(updatedList)
             val newExpense = calculateExpense(updatedList)
@@ -118,7 +107,6 @@ class HomeViewModel @Inject constructor(
                 )
             }
 
-            // Insert thật vào Room
             try {
                 useCases.addTransactionUseCase(newTransaction)
             } catch (e: Exception) {

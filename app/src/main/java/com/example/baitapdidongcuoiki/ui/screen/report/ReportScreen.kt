@@ -27,9 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,7 +43,6 @@ import com.example.baitapdidongcuoiki.ui.components.TransactionItem
 import com.example.baitapdidongcuoiki.ui.screen.home.HomeViewModel
 import java.text.NumberFormat
 import java.util.Locale
-import com.example.baitapdidongcuoiki.domain.model.Transaction
 
 @Composable
 fun ReportScreen(
@@ -51,12 +50,8 @@ fun ReportScreen(
 ) {
     val context = LocalContext.current
 
-    val state by viewModel.state.collectAsState()
-
-    // Nếu Android Studio vẫn báo đỏ ở transactions,
-    // hãy ép kiểu rõ ràng để IDE nhận ra kiểu dữ liệu.
-    val transactions: List<com.example.baitapdidongcuoiki.domain.model.Transaction> =
-        state.transactions
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val transactions = state.transactions
 
     val formatter = remember {
         NumberFormat.getCurrencyInstance(Locale("vi", "VN"))
@@ -131,14 +126,20 @@ fun ReportScreen(
                 Button(
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        // Bây giờ 'transactions' đã khớp với kiểu dữ liệu List<Transaction> mà hàm yêu cầu
-                        val file = PdfExporter.export(context, transactions)
-
-                        Toast.makeText(
-                            context,
-                            "Đã xuất PDF: ${file.absolutePath}",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        try {
+                            val file = ExcelExporter.export(context, transactions)
+                            Toast.makeText(
+                                context,
+                                "Đã xuất Excel: ${file.name}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Lỗi xuất Excel: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 ) {
                     Icon(Icons.Default.TableChart, contentDescription = null)
@@ -152,13 +153,20 @@ fun ReportScreen(
                         containerColor = Color(0xFFEF5350)
                     ),
                     onClick = {
-                        val file = PdfExporter.export(context, transactions)
-
-                        Toast.makeText(
-                            context,
-                            "Đã xuất PDF: ${file.absolutePath}",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        try {
+                            val file = PdfExporter.export(context, transactions)
+                            Toast.makeText(
+                                context,
+                                "Đã xuất PDF: ${file.name}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Lỗi xuất PDF: ${e.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null)

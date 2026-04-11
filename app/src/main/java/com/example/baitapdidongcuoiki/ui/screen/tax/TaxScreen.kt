@@ -1,139 +1,156 @@
 package com.example.baitapdidongcuoiki.ui.screen.tax
 
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.NumberFormat
-import java.util.*
+import java.util.Locale
 
 @Composable
-fun TaxScreen() {
+fun TaxScreen(
+    viewModel: TaxViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    var income by remember { mutableStateOf("") }
-    var dependents by remember { mutableStateOf(0) }
+    val formatter = NumberFormat.getCurrencyInstance(Locale("vi", "VN"))
 
-    val formatter = remember {
-        NumberFormat.getCurrencyInstance(Locale("vi", "VN"))
-    }
-
-    val incomeValue = income.toDoubleOrNull() ?: 0.0
-
-    // ===== LOGIC THUẾ =====
-    val deduction = 11_000_000 + dependents * 4_400_000
-    val taxable = (incomeValue - deduction).coerceAtLeast(0.0)
-
-    val taxRate = when {
-        taxable <= 5_000_000 -> 0.05
-        taxable <= 10_000_000 -> 0.1
-        else -> 0.15
-    }
-
-    val tax = taxable * taxRate
-
-    // ===== ANIMATION =====
     val animatedTax by animateFloatAsState(
-        targetValue = tax.toFloat(),
+        targetValue = state.tax.toFloat(),
         label = "tax_animation"
     )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-
         Text(
-            "Tính thuế TNCN",
+            "Thuế TNCN (lũy tiến)",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
+        Text(
+            "Nhập thu nhập theo nguồn (lương, cho thuê nhà, khác). " +
+                "Áp dụng giảm trừ 11 triệu/tháng + 4,4 triệu/người phụ thuộc.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
-        // ===== INPUT =====
         OutlinedTextField(
-            value = income,
-            onValueChange = { income = it.filter { c -> c.isDigit() } }, // tránh crash
-            label = { Text("Tổng thu nhập (VNĐ)") },
+            value = state.salaryInput,
+            onValueChange = viewModel::onSalaryChange,
+            label = { Text("Thu nhập từ lương / tiền công (VNĐ)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = state.rentalInput,
+            onValueChange = viewModel::onRentalChange,
+            label = { Text("Thu nhập cho thuê tài sản (VD: nhà) (VNĐ)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = state.otherIncomeInput,
+            onValueChange = viewModel::onOtherIncomeChange,
+            label = { Text("Thu nhập khác (VNĐ)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
 
-        // ===== NGƯỜI PHỤ THUỘC =====
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
-
             Text(
-                "Người phụ thuộc: $dependents",
+                "Người phụ thuộc: ${state.dependents}",
                 style = MaterialTheme.typography.bodyLarge
             )
-
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                IconButton(
-                    onClick = { if (dependents > 0) dependents-- }
-                ) {
-                    Icon(Icons.Default.Remove, contentDescription = null)
+                IconButton(onClick = viewModel::decrementDependents) {
+                    Icon(Icons.Default.Remove, contentDescription = "Giảm")
                 }
-
-                IconButton(
-                    onClick = { dependents++ }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                IconButton(onClick = viewModel::incrementDependents) {
+                    Icon(Icons.Default.Add, contentDescription = "Tăng")
                 }
             }
         }
 
-        // ===== CARD RESULT =====
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = Color(0xFFE3F2FD)
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                Text("Tổng thu nhập tính thuế", fontWeight = FontWeight.Medium)
+                Text(formatter.format(state.grossIncome))
 
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Giảm trừ bản thân", fontWeight = FontWeight.Medium)
+                Text(formatter.format(state.personalDeduction))
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Giảm trừ người phụ thuộc", fontWeight = FontWeight.Medium)
+                Text(formatter.format(state.dependantDeduction))
+
+                Spacer(modifier = Modifier.height(8.dp))
                 Text("Thu nhập chịu thuế", fontWeight = FontWeight.Medium)
-                Text(formatter.format(taxable))
+                Text(formatter.format(state.taxableIncome))
 
                 Spacer(modifier = Modifier.height(8.dp))
-
-                Text("Mức thuế áp dụng", fontWeight = FontWeight.Medium)
-                Text("${(taxRate * 100).toInt()}%")
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text("Thuế phải nộp", fontWeight = FontWeight.Bold)
-
+                Text("Thuế phải nộp (biểu lũy tiến từng phần)", fontWeight = FontWeight.Bold)
                 Text(
-                    formatter.format(animatedTax),
-                    color = Color.Red,
+                    formatter.format(animatedTax.toDouble()),
+                    color = Color(0xFFC62828),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
         }
 
-        // ===== BUTTON =====
         Button(
             onClick = {
-                // TODO: API hoặc lưu DB
+                Toast.makeText(
+                    context,
+                    viewModel.settlementSummaryText(),
+                    Toast.LENGTH_LONG
+                ).show()
             },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Quyết toán thuế")
+            Text("Quyết toán thuế (xem tóm tắt)")
         }
     }
 }

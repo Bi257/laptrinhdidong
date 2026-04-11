@@ -3,15 +3,16 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
-
-    // Thêm 2 dòng này để đồng bộ với file build.gradle của App
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.google.services) apply false
 }
 
-// Giữ nguyên đoạn này để ép phiên bản JavaPoet cho toàn bộ project
-configurations.all {
-    resolutionStrategy {
-        force("com.squareup:javapoet:1.13.0")
+subprojects {
+    configurations.all {
+        resolutionStrategy {
+            // Ép phiên bản JavaPoet để không bị lỗi khi dùng Hilt và thư viện Excel
+            force("com.squareup:javapoet:1.13.0")
+        }
     }
 }
