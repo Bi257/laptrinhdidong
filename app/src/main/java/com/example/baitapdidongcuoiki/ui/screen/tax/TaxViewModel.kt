@@ -82,7 +82,7 @@ class TaxViewModel @Inject constructor(
         val s = _state.value
         return buildString {
             appendLine("Quyết toán TNCN (lũy tiến)")
-            appendLine("Tổng thu nhập: ${money.format(s.grossIncome)}")
+            appendLine("Tong thu nhập: ${money.format(s.grossIncome)}")
             appendLine("Giảm trừ bản thân: ${money.format(s.personalDeduction)}")
             appendLine("Giảm trừ NPT (${s.dependents}): ${money.format(s.dependantDeduction)}")
             appendLine("Thu nhập chịu thuế: ${money.format(s.taxableIncome)}")
