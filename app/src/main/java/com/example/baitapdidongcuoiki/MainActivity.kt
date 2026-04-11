@@ -91,7 +91,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 🔥 Yêu cầu quyền ngay khi mở app
         checkAndRequestPermissions()
 
         setContent {
@@ -109,152 +108,141 @@ class MainActivity : ComponentActivity() {
                 val currentRoute = currentBackStack?.destination?.route
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    // 🔥 FAB
-                    floatingActionButton = {
-                        if (currentRoute == "home") {
-                            FloatingActionButton(
-                                onClick = { navController.navigate("add_transaction") },
-                                containerColor = MaterialTheme.colorScheme.primary
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add")
-                            }
-                        }
-                    },
-                    // 🔥 Bottom bar
-                    bottomBar = {
-                        NavigationBar {
-                            fun navigate(route: String) {
-                                navController.navigate(route) {
-                                    popUpTo("home") { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                            NavigationBarItem(
-                                selected = currentRoute == "home",
-                                onClick = { navigate("home") },
-                                icon = { Icon(Icons.Default.Home, null) },
-                                label = { Text("Trang chủ") }
-                            )
-                            NavigationBarItem(
-                                selected = currentRoute == "wallet",
-                                onClick = { navigate("wallet") },
-                                icon = { Icon(Icons.Default.AccountBalanceWallet, null) },
-                                label = { Text("Ví") }
-                            )
-                            NavigationBarItem(
-                                selected = currentRoute == "report",
-                                onClick = { navigate("report") },
-                                icon = { Icon(Icons.Default.Description, null) },
-                                label = { Text("Báo cáo") }
-                            )
-                            NavigationBarItem(
-                                selected = currentRoute == "tax",
-                                onClick = { navigate("tax") },
-                                icon = { Icon(Icons.Default.Calculate, null) },
-                                label = { Text("Thuế") }
-                            )
-                            NavigationBarItem(
-                                selected = currentRoute == "notification",
-                                onClick = { navigate("notification") },
-                                icon = { Icon(Icons.Default.Notifications, null) },
-                                label = { Text("Thông báo") }
-                            )
-                        }
-                    }
-                ) { padding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = "home",
-                        modifier = Modifier.padding(padding)
-                    ) {
-                        // ✅ HOME
-                        composable("home") {
-                            val viewModel: HomeViewModel = hiltViewModel()
-                            HomeScreen(
-                                viewModel = viewModel,
-                                navController = navController
-                            )
-                        }
-
-                        // ✅ ADD TRANSACTION – CÙNG INSTANCE với HomeViewModel
-                        composable("add_transaction") {
-                            val homeBackStackEntry = remember(navController) {
-                                navController.getBackStackEntry("home")
-                            }
-                            val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
-
-                            AddTransactionScreen(
-                                navController = navController,
-                                viewModel = viewModel
-                            )
-                        }
-
-                        // ✅ WALLET – CÙNG INSTANCE với HomeViewModel
-                        composable("wallet") {
-                            val homeBackStackEntry = remember(navController) {
-                                navController.getBackStackEntry("home")
-                            }
-                            val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
-
-                            val state by viewModel.state.collectAsState()
-
-                            WalletScreen(
-                                transactions = state.transactions,
-                                navController = navController
-                            )
-                        }
-
-                        composable("tax") { TaxScreen() }
-                        composable("report") {
-                            val homeBackStackEntry = remember(navController) {
-                                navController.getBackStackEntry("home")
-                            }
-                            val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
-                            ReportScreen(viewModel = viewModel)
-                        }
-                        composable("notification") { NotificationScreen() }
-                    }
-                }
-
-                if (marketUi.showDialog) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            if (!marketUi.isLoading) dailyMarketVm.dismissDialog()
-                        },
-                        title = { Text(marketUi.dialogTitle) },
-                        text = {
-                            if (marketUi.isLoading) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        floatingActionButton = {
+                            if (currentRoute == "home") {
+                                FloatingActionButton(
+                                    onClick = { navController.navigate("add_transaction") },
+                                    containerColor = MaterialTheme.colorScheme.primary
                                 ) {
-                                    CircularProgressIndicator(Modifier.size(48.dp))
+                                    Icon(Icons.Default.Add, contentDescription = "Add")
                                 }
-                            } else {
-                                Text(marketUi.message)
                             }
                         },
-                        confirmButton = {
-                            TextButton(
-                                onClick = { dailyMarketVm.dismissDialog() },
-                                enabled = !marketUi.isLoading
-                            ) {
-                                Text("Đã xem")
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = { dailyMarketVm.refreshMarketData() },
-                                enabled = !marketUi.isLoading
-                            ) {
-                                Text("Thử lại")
+                        bottomBar = {
+                            NavigationBar {
+                                fun navigate(route: String) {
+                                    navController.navigate(route) {
+                                        popUpTo("home") { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                                NavigationBarItem(
+                                    selected = currentRoute == "home",
+                                    onClick = { navigate("home") },
+                                    icon = { Icon(Icons.Default.Home, null) },
+                                    label = { Text("Trang chủ") }
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "wallet",
+                                    onClick = { navigate("wallet") },
+                                    icon = { Icon(Icons.Default.AccountBalanceWallet, null) },
+                                    label = { Text("Ví") }
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "report",
+                                    onClick = { navigate("report") },
+                                    icon = { Icon(Icons.Default.Description, null) },
+                                    label = { Text("Báo cáo") }
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "tax",
+                                    onClick = { navigate("tax") },
+                                    icon = { Icon(Icons.Default.Calculate, null) },
+                                    label = { Text("Thuế") }
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "notification",
+                                    onClick = { navigate("notification") },
+                                    icon = { Icon(Icons.Default.Notifications, null) },
+                                    label = { Text("Thông báo") }
+                                )
                             }
                         }
-                    )
-                }
+                    ) { padding ->
+                        NavHost(
+                            navController = navController,
+                            startDestination = "home",
+                            modifier = Modifier.padding(padding)
+                        ) {
+                            composable("home") {
+                                val viewModel: HomeViewModel = hiltViewModel()
+                                HomeScreen(viewModel = viewModel, navController = navController)
+                            }
+
+                            composable("add_transaction") {
+                                val homeBackStackEntry = remember(navController) {
+                                    navController.getBackStackEntry("home")
+                                }
+                                val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
+                                AddTransactionScreen(navController = navController, viewModel = viewModel)
+                            }
+
+                            composable("wallet") {
+                                val homeBackStackEntry = remember(navController) {
+                                    navController.getBackStackEntry("home")
+                                }
+                                val viewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
+                                val state by viewModel.state.collectAsState()
+                                WalletScreen(transactions = state.transactions, navController = navController)
+                            }
+
+                            composable("tax") { TaxScreen() }
+
+                            // 🔥 REPORT – nhận cả HomeViewModel và DailyMarketViewModel
+                            composable("report") {
+                                val homeBackStackEntry = remember(navController) {
+                                    navController.getBackStackEntry("home")
+                                }
+                                val homeViewModel: HomeViewModel = hiltViewModel(homeBackStackEntry)
+                                ReportScreen(
+                                    homeViewModel = homeViewModel,
+                                    marketViewModel = dailyMarketVm
+                                )
+                            }
+
+                            composable("notification") { NotificationScreen() }
+                        }
+                    }
+
+                    if (marketUi.showDialog) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                if (!marketUi.isLoading) dailyMarketVm.dismissDialog()
+                            },
+                            title = { Text(marketUi.dialogTitle) },
+                            text = {
+                                if (marketUi.isLoading) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(Modifier.size(48.dp))
+                                    }
+                                } else {
+                                    Text(marketUi.message)
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = { dailyMarketVm.dismissDialog() },
+                                    enabled = !marketUi.isLoading
+                                ) {
+                                    Text("Đã xem")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = { dailyMarketVm.refreshMarketData() },
+                                    enabled = !marketUi.isLoading
+                                ) {
+                                    Text("Thử lại")
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

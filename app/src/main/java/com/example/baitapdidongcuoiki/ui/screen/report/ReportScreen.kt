@@ -23,12 +23,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,25 +41,55 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.baitapdidongcuoiki.export.ExcelExporter
 import com.example.baitapdidongcuoiki.export.PdfExporter
+import com.example.baitapdidongcuoiki.ui.DailyMarketViewModel
 import com.example.baitapdidongcuoiki.ui.components.TransactionItem
 import com.example.baitapdidongcuoiki.ui.screen.home.HomeViewModel
 import java.text.NumberFormat
-import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun ReportScreen(
-    viewModel: HomeViewModel = hiltViewModel()
+    homeViewModel: HomeViewModel,
+    marketViewModel: DailyMarketViewModel
 ) {
     val context = LocalContext.current
+    val homeState by homeViewModel.state.collectAsStateWithLifecycle()
+    val marketState by marketViewModel.ui.collectAsStateWithLifecycle()
+    val transactions = homeState.transactions
 
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val transactions = state.transactions
-
-    val formatter = remember {
+    val currencyFormatter = remember {
         NumberFormat.getCurrencyInstance(Locale("vi", "VN"))
+    }
+    val numberFormatter = remember {
+        NumberFormat.getNumberInstance(Locale.US)
+    }
+
+    val currentTime = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+
+    // Quy đổi nhanh
+    var inputAmount by remember { mutableStateOf("") }
+    var selectedCurrency by remember { mutableStateOf("USD") }
+    var expanded by remember { mutableStateOf(false) }
+    val currencyOptions = listOf("USD", "EUR", "JPY", "Vàng (PAXG/lượng)")
+
+    // Tỷ giá thật
+    val usdRate = marketState.rates.find { it.currency == "USD" }?.buy ?: 0.0
+    val eurRate = marketState.rates.find { it.currency == "EUR" }?.buy ?: 0.0
+    val jpyRate = marketState.rates.find { it.currency == "JPY" }?.buy ?: 0.0
+    val goldPrice = marketState.goldPricePerLuongVnd  // giá vàng thật từ PAXG
+
+    val conversionResult = remember(inputAmount, selectedCurrency, usdRate, eurRate, jpyRate, goldPrice) {
+        val amount = inputAmount.toDoubleOrNull() ?: 0.0
+        when (selectedCurrency) {
+            "USD" -> amount * usdRate
+            "EUR" -> amount * eurRate
+            "JPY" -> amount * jpyRate
+            "Vàng (PAXG/lượng)" -> amount * goldPrice
+            else -> 0.0
+        }
     }
 
     LazyColumn(
@@ -65,12 +100,12 @@ fun ReportScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
 
+        // ========== THỊ TRƯỜNG ==========
         item {
-            Text(
-                text = "Báo cáo tài chính",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Column {
+                Text("Thị trường", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Cập nhật $currentTime", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            }
         }
 
         item {
@@ -79,97 +114,164 @@ fun ReportScreen(
                 shape = RoundedCornerShape(20.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                val totalIncome = transactions
-                    .filter { it.type.equals("income", ignoreCase = true) }
-                    .sumOf { it.amount }
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // Tỷ giá ngoại tệ (dữ liệu thật)
+                    Text("Tỷ giá ngoại tệ (VCB)", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                val totalExpense = transactions
-                    .filter { it.type.equals("expense", ignoreCase = true) }
-                    .sumOf { it.amount }
-
-                val balance = totalIncome - totalExpense
-
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Text(
-                        text = "Tổng quan",
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (marketState.rates.isEmpty()) {
+                        Text("Đang tải tỷ giá...", color = Color.Gray)
+                    } else {
+                        marketState.rates.forEach { rate ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("${rate.currency} / VNĐ", modifier = Modifier.weight(1f))
+                                Text("Mua: ${numberFormatter.format(rate.buy)}", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                                Text("Bán: ${numberFormatter.format(rate.sell)}", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                                Text(
+                                    if (rate.changePercent >= 0) "+${rate.changePercent}%" else "${rate.changePercent}%",
+                                    modifier = Modifier.weight(0.5f),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                    color = if (rate.changePercent >= 0) Color(0xFF4CAF50) else Color(0xFFF44336)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Text(
-                        text = "Tổng thu: ${formatter.format(totalIncome)}",
-                        color = Color(0xFF4CAF50)
-                    )
+                    // Giá vàng (dữ liệu thật từ PAXG)
+                    Text("Giá vàng hôm nay", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    if (goldPrice > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Vàng (PAXG/lượng)", modifier = Modifier.weight(1.5f))
+                            Text("Tham khảo: ${numberFormatter.format(goldPrice)} VND", modifier = Modifier.weight(2f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                            // Không có % thay đổi, có thể bỏ qua hoặc hiển thị "—"
+                            Text("—", modifier = Modifier.weight(0.5f), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = Color.Gray)
+                        }
+                        Text(
+                            text = marketState.goldPriceMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    } else {
+                        Text("Đang tải giá vàng...", color = Color.Gray)
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Quy đổi nhanh (có ô nhập và spinner)
+                    Text("Quy đổi nhanh", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = inputAmount,
+                            onValueChange = { inputAmount = it },
+                            label = { Text("Số lượng") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            Button(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(selectedCurrency)
+                            }
+                            DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                currencyOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            selectedCurrency = option
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Tổng chi: ${formatter.format(totalExpense)}",
-                        color = Color(0xFFF44336)
-                    )
-
-                    Text(
-                        text = "Số dư: ${formatter.format(balance)}",
+                        text = "$inputAmount $selectedCurrency = ${numberFormatter.format(conversionResult)} VNĐ",
                         fontWeight = FontWeight.Bold,
-                        color = if (balance >= 0) Color(0xFF4CAF50) else Color(0xFFF44336)
+                        color = Color(0xFF1976D2)
                     )
                 }
             }
         }
 
+        // ========== BÁO CÁO TÀI CHÍNH (giữ nguyên logic cũ) ==========
         item {
-            Row(
+            Text("Báo cáo tài chính", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+
+        item {
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
+                val totalIncome = transactions.filter { it.type.equals("income", ignoreCase = true) }.sumOf { it.amount }
+                val totalExpense = transactions.filter { it.type.equals("expense", ignoreCase = true) }.sumOf { it.amount }
+                val balance = totalIncome - totalExpense
+
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Tổng quan", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Tổng thu: ${currencyFormatter.format(totalIncome)}", color = Color(0xFF4CAF50))
+                    Text("Tổng chi: ${currencyFormatter.format(totalExpense)}", color = Color(0xFFF44336))
+                    Text("Số dư: ${currencyFormatter.format(balance)}", fontWeight = FontWeight.Bold,
+                        color = if (balance >= 0) Color(0xFF4CAF50) else Color(0xFFF44336))
+                }
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     modifier = Modifier.weight(1f),
                     onClick = {
                         try {
                             val file = ExcelExporter.export(context, transactions)
-                            Toast.makeText(
-                                context,
-                                "Đã xuất Excel: ${file.name}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            Toast.makeText(context, "Đã xuất Excel: ${file.name}", Toast.LENGTH_LONG).show()
                         } catch (e: Exception) {
-                            Toast.makeText(
-                                context,
-                                "Lỗi xuất Excel: ${e.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            Toast.makeText(context, "Lỗi xuất Excel: ${e.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                 ) {
-                    Icon(Icons.Default.TableChart, contentDescription = null)
+                    Icon(Icons.Default.TableChart, null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Xuất Excel")
                 }
-
                 Button(
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFEF5350)
-                    ),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF5350)),
                     onClick = {
                         try {
                             val file = PdfExporter.export(context, transactions)
-                            Toast.makeText(
-                                context,
-                                "Đã xuất PDF: ${file.name}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            Toast.makeText(context, "Đã xuất PDF: ${file.name}", Toast.LENGTH_LONG).show()
                         } catch (e: Exception) {
-                            Toast.makeText(
-                                context,
-                                "Lỗi xuất PDF: ${e.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            Toast.makeText(context, "Lỗi xuất PDF: ${e.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                 ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null)
+                    Icon(Icons.Default.PictureAsPdf, null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Xuất PDF")
                 }
@@ -177,38 +279,21 @@ fun ReportScreen(
         }
 
         item {
-            Text(
-                text = "Chi tiết giao dịch",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Chi tiết giao dịch", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
 
         if (transactions.isEmpty()) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Chưa có dữ liệu giao dịch nào",
-                        color = Color.Gray
-                    )
+                Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
+                    Text("Chưa có dữ liệu giao dịch nào", color = Color.Gray)
                 }
             }
         } else {
             items(transactions) { transaction ->
-                TransactionItem(
-                    transaction = transaction,
-                    formatter = formatter
-                )
+                TransactionItem(transaction = transaction, formatter = currencyFormatter)
             }
         }
 
-        item {
-            Spacer(modifier = Modifier.height(80.dp))
-        }
+        item { Spacer(modifier = Modifier.height(80.dp)) }
     }
 }

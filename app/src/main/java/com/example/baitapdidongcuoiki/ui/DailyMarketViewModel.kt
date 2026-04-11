@@ -13,8 +13,12 @@ import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 import javax.inject.Inject
+import com.example.baitapdidongcuoiki.data.remote.dto.ExchangeRateDto
 
 data class DailyMarketUiState(
+    val rates: List<ExchangeRateDto> = emptyList(),
+    val goldPricePerLuongVnd: Double = 0.0,      // giá vàng (VND/lượng) từ PAXG quy đổi
+    val goldPriceMessage: String = "",            // thông báo về nguồn vàng
     val showDialog: Boolean = false,
     val dialogTitle: String = "Cập nhật từ nguồn dữ liệu",
     val message: String = "",
@@ -33,12 +37,20 @@ class DailyMarketViewModel @Inject constructor(
 
     private val nf = NumberFormat.getNumberInstance(Locale("vi", "VN"))
 
-    private var initialRequested = false
+    private var initialLoadDone = false
+
+    init {
+        // ✅ Sửa lỗi: gọi suspend function bên trong viewModelScope
+        viewModelScope.launch {
+            loadMarketData()
+        }
+    }
 
     fun loadAndShowOnce() {
-        if (initialRequested) return
-        initialRequested = true
-        refreshMarketData()
+        if (!initialLoadDone) {
+            initialLoadDone = true
+            refreshMarketData()
+        }
     }
 
     fun refreshMarketData() {
@@ -53,78 +65,85 @@ class DailyMarketViewModel @Inject constructor(
                 )
             }
             try {
-                val blocks = mutableListOf<String>()
-                var usdOk = false
-                var goldOk = false
-
-                val usdVnd = runCatching { exchangeRepository.getUsdToVndRate() }.getOrNull()
-                if (usdVnd != null) {
-                    usdOk = true
-                    blocks.add(
-                        "Hôm nay 1 USD bằng ${nf.format(usdVnd)} đồng.\n" +
-                            "(Nguồn: Frankfurter — tham khảo.)"
-                    )
-                } else {
-                    blocks.add(
-                        "Không lấy được tỷ giá USD/VND. Kiểm tra Wi‑Fi hoặc dữ liệu di động, rồi bấm «Thử lại»."
-                    )
-                }
-
-                if (usdVnd != null) {
-                    runCatching {
-                        val paxgUsd = binanceApi.getTickerPrice("PAXGUSDT").price?.toDoubleOrNull()
-                        if (paxgUsd != null) {
-                            val ozGrams = 31.1034768
-                            val luongGrams = 37.5
-                            val vndPerLuong = paxgUsd * usdVnd * (luongGrams / ozGrams)
-                            goldOk = true
-                            blocks.add(
-                                "Giá vàng SJC niêm yết trong nước: app không có API chính thức từ SJC — " +
-                                    "vui lòng xem sjc.com.vn hoặc ngân hàng.\n\n" +
-                                    "Tham khảo quốc tế (PAXG): khoảng ${nf.format(vndPerLuong)} VND/lượng " +
-                                    "(37,5 g; không phải bảng SJC)."
-                            )
-                        } else {
-                            blocks.add("Không đọc được giá PAXG từ máy chủ.")
-                        }
-                    }.onFailure { e ->
-                        blocks.add(
-                            "Không lấy được giá vàng tham chiếu: ${e.message ?: "Lỗi không xác định"}"
-                        )
-                    }
-                }
-
-                val partialOrFullFail = !usdOk || !goldOk
-                val title = when {
-                    !usdOk -> "Đã xảy ra sự cố"
-                    !goldOk -> "Một phần dữ liệu không tải được"
-                    else -> "Cập nhật từ nguồn dữ liệu"
-                }
-
-                val intro = if (!usdOk) {
-                    "Không kết nối được nguồn dữ liệu (tương tự «Something went wrong»).\n\n"
-                } else ""
-
-                _ui.update {
-                    it.copy(
-                        dialogTitle = title,
-                        message = intro + blocks.joinToString("\n\n"),
-                        isLoading = false,
-                        showDialog = true,
-                        isFailure = partialOrFullFail
-                    )
-                }
+                loadMarketData(showResultInDialog = true)
             } catch (e: Exception) {
                 _ui.update {
                     it.copy(
                         dialogTitle = "Đã xảy ra sự cố",
-                        message = "Không tải được dữ liệu thị trường.\n\n${e.message ?: "Lỗi không xác định"}\n\n" +
-                            "Kiểm tra mạng và bấm «Thử lại».",
+                        message = "Không tải được dữ liệu thị trường.\n\n${e.message ?: "Lỗi không xác định"}\n\nKiểm tra mạng và bấm «Thử lại».",
                         isLoading = false,
                         showDialog = true,
                         isFailure = true
                     )
                 }
+            }
+        }
+    }
+
+    private suspend fun loadMarketData(showResultInDialog: Boolean = false) {
+        val rates = try {
+            exchangeRepository.getExchangeRates()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val usdVnd = rates.find { it.currency == "USD" }?.buy ?: 0.0
+
+        var goldPrice = 0.0
+        var goldMessage = ""
+        if (usdVnd > 0) {
+            try {
+                val paxgUsd = binanceApi.getTickerPrice("PAXGUSDT").price?.toDoubleOrNull()
+                if (paxgUsd != null) {
+                    val ozToGram = 31.1034768
+                    val luongGram = 37.5
+                    goldPrice = paxgUsd * usdVnd * (luongGram / ozToGram)
+                    goldMessage = "Tham khảo quốc tế (PAXG): ${nf.format(goldPrice)} VND/lượng (37.5g)"
+                } else {
+                    goldMessage = "Không đọc được giá PAXG từ máy chủ."
+                }
+            } catch (e: Exception) {
+                goldMessage = "Không lấy được giá vàng tham chiếu: ${e.message}"
+            }
+        } else {
+            goldMessage = "Chưa có tỷ giá USD/VND để quy đổi vàng."
+        }
+
+        _ui.update {
+            it.copy(
+                rates = rates,
+                goldPricePerLuongVnd = goldPrice,
+                goldPriceMessage = goldMessage,
+                isLoading = false,
+                isFailure = rates.isEmpty() && goldPrice == 0.0
+            )
+        }
+
+        if (showResultInDialog) {
+            val title = if (rates.isNotEmpty() && goldPrice > 0) "Cập nhật từ nguồn dữ liệu"
+            else if (rates.isEmpty()) "Đã xảy ra sự cố"
+            else "Một phần dữ liệu không tải được"
+
+            val message = buildString {
+                if (rates.isNotEmpty()) {
+                    append("Hôm nay 1 USD bằng ${nf.format(usdVnd)} đồng.\n(Nguồn: Frankfurter — tham khảo.)\n\n")
+                } else {
+                    append("Không lấy được tỷ giá USD/VND. Kiểm tra Wi‑Fi hoặc dữ liệu di động.\n\n")
+                }
+                if (goldPrice > 0) {
+                    append("Giá vàng SJC niêm yết trong nước: app không có API chính thức từ SJC — vui lòng xem sjc.com.vn hoặc ngân hàng.\n\n")
+                    append("Tham khảo quốc tế (PAXG): khoảng ${nf.format(goldPrice)} VND/lượng (37,5 g; không phải bằng SJC).")
+                } else {
+                    append(goldMessage)
+                }
+            }
+
+            _ui.update {
+                it.copy(
+                    dialogTitle = title,
+                    message = message,
+                    showDialog = true,
+                    isLoading = false
+                )
             }
         }
     }

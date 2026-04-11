@@ -24,6 +24,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
+import com.example.baitapdidongcuoiki.data.repository.ExchangeRepository
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -117,5 +118,11 @@ object AppModule {
             addTransactionUseCase = AddTransactionUseCase(repository),
             calculateTaxUseCase = CalculateTaxUseCase()
         )
+    }
+
+    @Provides
+    @Singleton
+    fun provideExchangeRepository(api: ExchangeApi, dao: ExchangeRateDao): ExchangeRepository {
+        return ExchangeRepository(api, dao) // hoặc RemoteRepository(...)
     }
 }

@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 object RetrofitInstance {
 
     /** Frankfurter — JSON chuẩn, miễn phí (exchangerate-api.com v4 hay trả HTML → Gson lỗi). */
-    private const val BASE_URL = "https://api.frankfurter.app/"
+    private const val BASE_URL = "https://api.exchangerate.host/"
 
     private val userAgent = Interceptor { chain ->
         val req = chain.request().newBuilder()

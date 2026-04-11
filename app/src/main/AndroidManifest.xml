@@ -9,7 +9,10 @@
     <!-- 🔔 Notification (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
+        android:usesCleartextTraffic="true"
         android:name=".MyApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -20,7 +23,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Baitapdidongcuoiki">
 
-        <!-- 🚀 Main Activity -->
+        <!-- 🚀 Main Activity - chỉ giữ 1 name -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -30,6 +33,9 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Nếu bạn có MainActivity khác (ví dụ LoginActivity) thì thêm sau, nhưng không set làm launcher -->
+        <!-- <activity android:name=".MainActivity" /> -->
 
         <!-- 📩 SMS Receiver -->
         <receiver
