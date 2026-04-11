@@ -8,31 +8,21 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +38,10 @@ import com.example.baitapdidongcuoiki.ui.screen.tax.TaxScreen
 import com.example.baitapdidongcuoiki.ui.screen.wallet.WalletScreen
 import com.example.baitapdidongcuoiki.ui.theme.BaitapdidongcuoikiTheme
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -112,16 +106,30 @@ class MainActivity : ComponentActivity() {
                         containerColor = MaterialTheme.colorScheme.background,
                         floatingActionButton = {
                             if (currentRoute == "home") {
-                                FloatingActionButton(
+                                // 🔥 NÚT THÊM GIAO DỊCH DẠNG EXTENDED (CÓ ICON + CHỮ)
+                                ExtendedFloatingActionButton(
                                     onClick = { navController.navigate("add_transaction") },
-                                    containerColor = MaterialTheme.colorScheme.primary
+                                    containerColor = Color(0xFFE91E63), // hồng đậm
+                                    contentColor = Color.White,
+                                    elevation = FloatingActionButtonDefaults.elevation(8.dp),
+                                    shape = RoundedCornerShape(28.dp),
+                                    modifier = Modifier.padding(end = 16.dp, bottom = 16.dp)
                                 ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Add")
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Thêm giao dịch", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         },
                         bottomBar = {
-                            NavigationBar {
+                            NavigationBar(
+                                containerColor = Color.White,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .shadow(8.dp, RoundedCornerShape(24.dp))
+                                    .clip(RoundedCornerShape(24.dp))
+                            ) {
                                 fun navigate(route: String) {
                                     navController.navigate(route) {
                                         popUpTo("home") { saveState = true }
@@ -133,31 +141,61 @@ class MainActivity : ComponentActivity() {
                                     selected = currentRoute == "home",
                                     onClick = { navigate("home") },
                                     icon = { Icon(Icons.Default.Home, null) },
-                                    label = { Text("Trang chủ") }
+                                    label = { Text("Trang chủ") },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFF9C27B0),
+                                        selectedTextColor = Color(0xFF9C27B0),
+                                        unselectedIconColor = Color(0xFFB39DDB),
+                                        unselectedTextColor = Color(0xFFB39DDB)
+                                    )
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "wallet",
                                     onClick = { navigate("wallet") },
                                     icon = { Icon(Icons.Default.AccountBalanceWallet, null) },
-                                    label = { Text("Ví") }
+                                    label = { Text("Ví") },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFF9C27B0),
+                                        selectedTextColor = Color(0xFF9C27B0),
+                                        unselectedIconColor = Color(0xFFB39DDB),
+                                        unselectedTextColor = Color(0xFFB39DDB)
+                                    )
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "report",
                                     onClick = { navigate("report") },
                                     icon = { Icon(Icons.Default.Description, null) },
-                                    label = { Text("Báo cáo") }
+                                    label = { Text("Báo cáo") },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFF9C27B0),
+                                        selectedTextColor = Color(0xFF9C27B0),
+                                        unselectedIconColor = Color(0xFFB39DDB),
+                                        unselectedTextColor = Color(0xFFB39DDB)
+                                    )
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "tax",
                                     onClick = { navigate("tax") },
                                     icon = { Icon(Icons.Default.Calculate, null) },
-                                    label = { Text("Thuế") }
+                                    label = { Text("Thuế") },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFF9C27B0),
+                                        selectedTextColor = Color(0xFF9C27B0),
+                                        unselectedIconColor = Color(0xFFB39DDB),
+                                        unselectedTextColor = Color(0xFFB39DDB)
+                                    )
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "notification",
                                     onClick = { navigate("notification") },
                                     icon = { Icon(Icons.Default.Notifications, null) },
-                                    label = { Text("Thông báo") }
+                                    label = { Text("Thông báo") },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFF9C27B0),
+                                        selectedTextColor = Color(0xFF9C27B0),
+                                        unselectedIconColor = Color(0xFFB39DDB),
+                                        unselectedTextColor = Color(0xFFB39DDB)
+                                    )
                                 )
                             }
                         }
@@ -191,7 +229,6 @@ class MainActivity : ComponentActivity() {
 
                             composable("tax") { TaxScreen() }
 
-                            // 🔥 REPORT – nhận cả HomeViewModel và DailyMarketViewModel
                             composable("report") {
                                 val homeBackStackEntry = remember(navController) {
                                     navController.getBackStackEntry("home")
